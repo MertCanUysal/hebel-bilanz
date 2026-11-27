@@ -13,7 +13,7 @@
 <title>Hebel-Bilanz</title>
 <style>
 /* VOICE: central-bank bulletin — sober, exact, the finding as the headline.
-   IDEA: a split ledger: one account, two drawers (Hebel-Topf vs. normales Investieren).
+   IDEA: a trading ledger for one drawer only: the Hebel-Topf, trade by trade, Basiswert by Basiswert.
    PICTURE: the Hebel-Topf meter + cumulative realised P&L line, first screen.
    COLOUR and TYPE: white / ink, deep teal UI accent, blue gain vs red loss; Libre Caslon + Inter.
    LAYOUT: title strip, KPI ledger row, budget meter, two charts, then ledgers and instrument sorting. */
@@ -65,22 +65,25 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .seg button{border:0;border-radius:0;min-height:36px;padding:0 12px;font-size:14px}
 .seg button[aria-pressed=true]{background:var(--teal);color:#fff}
 .small input{width:96px;min-height:36px}
-.small button{min-height:36px;font-size:13px;padding:0 10px}
+.small button{min-height:36px;font-size:13px;padding:0 10px;white-space:nowrap}
 details{margin-top:28px;border-top:1px solid var(--rule);padding-top:14px}
 summary{cursor:pointer;font-weight:600;min-height:32px}
 pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 .hide{display:none!important}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:10px;border:1px solid currentColor;margin-left:6px;vertical-align:1px}
+.ul{font-weight:600}
+input.ulin{font:15px -apple-system,system-ui,sans-serif;width:150px;min-height:36px;padding:0 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.saved{color:var(--teal)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 <header class="band top"><div class="wrap">
-  <h1 id="title">Hebel und ETFs, sauber getrennt</h1>
-  <p class="dek" id="dek">Lade deinen Trade-Republic-Transaktionsexport (CSV). Alles bleibt auf diesem Gerät gespeichert, nichts wird gesendet.</p>
+  <h1 id="title">Hebel-Bilanz</h1>
+  <p class="dek" id="dek">Lade einmal deinen Trade-Republic-Transaktionsexport (CSV). Er wird auf diesem Gerät gespeichert. Neue Exporte werden ergänzt, Doppelte erkannt.</p>
   <div class="bar">
-    <label class="btn primary" style="display:inline-flex;align-items:center">CSV laden<input type="file" id="file" accept=".csv,text/csv,text/plain"></label>
+    <label class="btn primary" style="display:inline-flex;align-items:center"><span id="loadlbl">CSV laden</span><input type="file" id="file" accept=".csv,text/csv,text/plain"></label>
     <button id="sample">Beispieldaten</button>
     <label class="budget">Hebel-Budget <input type="number" id="budget" min="0" step="50" inputmode="decimal"> €</label>
-    <button id="clear" class="hide">Daten entfernen</button>
   </div>
   <p class="note" id="srcline"></p>
 </div></header>
@@ -88,7 +91,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 <main class="band"><div class="wrap">
   <div id="empty" class="drop">
     <h2>CSV hier ablegen</h2>
-    <p class="dek" style="margin:6px auto 0">In der Trade-Republic-App: Profil → Kontoauszüge → Transaktionsexport → Zeitraum „gesamt“. Danach jedes Mal einfach die neue Datei laden – der komplette Verlauf wird neu berechnet.</p>
+    <p class="dek" style="margin:6px auto 0">Trade-Republic-App: Profil → Kontoauszüge → Transaktionsexport → Zeitraum „alles“ → Teilen → „In Dateien sichern“. Dann hier „CSV laden“. Nur einmal nötig – danach lädst du nur noch neue Exporte nach.</p>
   </div>
 
   <section id="dash" class="hide">
@@ -104,31 +107,43 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
       <div id="mon"><h2>Hebel-G/V pro Monat</h2><p class="note">Realisiert im Monat des Verkaufs / Knock-outs</p><div class="fig" id="f2"><svg id="s2"></svg><div class="tip hide" id="t2"></div></div></div>
     </div>
 
+    <section id="byul" style="margin-top:40px">
+      <h2>Nach Aktie / Basiswert</h2>
+      <p class="note">Welcher Basiswert dir Geld bringt und welcher kostet. Basiswert falsch erkannt? Unten bei „Deine Hebel-Produkte“ korrigieren.</p>
+      <div class="scroll"><table class="stack" id="ut"></table></div>
+    </section>
+
     <section id="closes" style="margin-top:40px">
-      <h2>Geschlossene Hebel-Trades</h2>
+      <h2>Alle geschlossenen Trades</h2>
       <p class="note" id="closenote"></p>
       <div class="scroll"><table class="stack" id="ct"></table></div>
     </section>
 
     <section id="instr" style="margin-top:40px">
-      <h2>Instrumente zuordnen</h2>
-      <p class="note">Automatisch erkannt über Name und Anlageklasse. Falsch zugeordnet? Umschalten – wird in diesem Browser gespeichert. Für offene Hebel-Positionen kannst du den aktuellen Wert eintragen oder eine Position als ausgeknockt ausbuchen, falls der Export das nicht enthält.</p>
+      <h2>Deine Hebel-Produkte</h2>
+      <p class="note">Basiswert anpassen, aktuellen Wert offener Positionen eintragen oder eine Position als ausgeknockt ausbuchen. Alles wird auf diesem Gerät gespeichert.</p>
       <label style="display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px"><input type="checkbox" id="allko" style="width:20px;height:20px"> Alle offenen Hebel-Positionen als ausgeknockt werten (Worst Case)</label>
       <div class="scroll"><table class="stack" id="it"></table></div>
+      <details id="normbox">
+        <summary id="normsum">Nicht als Hebel erkannt</summary>
+        <p class="note">Diese Produkte werden ignoriert. Ist ein Hebelprodukt dabei, tippe auf „Ist Hebel“.</p>
+        <div class="scroll"><table class="stack" id="nt"></table></div>
+      </details>
     </section>
 
     <details id="check">
-      <summary>Datencheck: was erkannt wurde</summary>
+      <summary>Datencheck & Speicher</summary>
       <div id="checkbody" class="note" style="font-size:14px"></div>
+      <p><button id="clear">Alle gespeicherten Daten löschen</button></p>
     </details>
     <details>
       <summary>So wird gerechnet</summary>
       <ul class="note" style="font-size:14px;max-width:75ch">
-        <li><b>Hebel-Topf übrig</b> = Budget + realisierter G/V − Einstand offener Hebel-Positionen. Fällt er unter 0, finanzierst du Hebel mit Geld, das für ETFs gedacht war.</li>
-        <li>G/V nach FIFO je ISIN, inklusive Ordergebühren. Steuern (Abzug oder Erstattung) werden separat gezeigt, damit Steuererstattungen aus Verlusten den Hebel-G/V nicht schönrechnen.</li>
-        <li>Ein Verkauf mit Betrag 0 (z. B. Knock-out) zählt als Totalverlust der verkauften Stücke.</li>
-        <li>Offene Positionen werden zum Einstand gezeigt; ohne eingetragenen aktuellen Wert gibt es keinen unrealisierten G/V – der Export enthält keine Live-Kurse.</li>
-        <li>Fehlen frühe Käufe im Export (zu kurzer Zeitraum), ist der G/V falsch. Daher immer den gesamten Zeitraum exportieren.</li>
+        <li><b>Hebel-Topf übrig</b> = Budget + realisierter G/V − Einstand offener Hebel-Positionen. Fällt er unter 0, finanzierst du Hebel mit Geld, das eigentlich für anderes gedacht war.</li>
+        <li>G/V nach FIFO je Produkt, inklusive Ordergebühren. Steuern werden separat gezeigt, damit Steuererstattungen aus Verlusten den G/V nicht schönrechnen.</li>
+        <li>Ein Verkauf mit Betrag 0 (Knock-out) zählt als Totalverlust.</li>
+        <li>Der Basiswert wird aus dem Produktnamen gelesen (Emittent und Produktbegriffe werden entfernt). Long/Short ebenfalls aus dem Namen.</li>
+        <li>Neue Exporte werden mit den gespeicherten Buchungen zusammengeführt; doppelte Buchungen werden über die Transaktions-ID erkannt.</li>
       </ul>
     </details>
   </section>
@@ -139,6 +154,11 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem('trh:'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('trh:'+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem('trh:'+k)}catch(e){}}};
+/* durable store: IndexedDB (large), localStorage as fallback */
+const DB={_db:null,open(){if(this._db)return this._db;this._db=new Promise((res,rej)=>{try{const r=indexedDB.open('hebel-bilanz',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return this._db},
+  async get(k){try{const db=await this.open();return await new Promise(res=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined)})}catch(e){const v=LS.get('db:'+k,undefined);return v&&k==='tx'?v.map(t=>({...t,d:new Date(t.d)})):v}},
+  async set(k,v){try{const db=await this.open();await new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)});return'IndexedDB'}catch(e){LS.set('db:'+k,v);return'localStorage'}},
+  async del(k){try{const db=await this.open();await new Promise(res=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=res;t.onerror=res})}catch(e){}LS.del('db:'+k)}};
 const f0=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const f2=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2});
 const sg=(v,f=f0)=>(v>0.004?'+':'')+f.format(v);
@@ -146,13 +166,12 @@ const cls=v=>v>0.004?'pos':v<-0.004?'neg':'';
 const dfmt=d=>d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
 const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
 
-let S={allKO:LS.get('allKO',false),raw:LS.get('raw',null),src:LS.get('src',''),budget:LS.get('budget',1000),ov:LS.get('ov',{}),wo:LS.get('wo',{}),val:LS.get('val',{})};
+let S={allKO:LS.get('allKO',false),budget:LS.get('budget',1000),ov:LS.get('ov',{}),wo:LS.get('wo',{}),val:LS.get('val',{}),ul:LS.get('ul',{}),tx:[],meta:null};
 
 /* ---------- CSV ---------- */
 function parseCSV(t){
   t=t.replace(/^﻿/,'');
-  const first=t.split(/\r?\n/)[0]||'';
-  const cnt=ch=>first.split(ch).length;
+  const first=t.split(/\r?\n/)[0]||'',cnt=ch=>first.split(ch).length;
   const d=cnt(';')>cnt(',')?(cnt(';')>cnt('\t')?';':'\t'):(cnt('\t')>cnt(',')?'\t':',');
   const rows=[];let row=[],f='',q=false;
   for(let i=0;i<t.length;i++){const c=t[i];
@@ -170,16 +189,21 @@ function num(s){if(s==null)return NaN;s=String(s).trim().replace(/[€$\s ]/g,'
   else if(s.includes(','))s=s.replace(',','.');return parseFloat(s)}
 function dt(s){if(!s)return null;s=s.trim();let m=s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);if(m)return new Date(+m[3],m[2]-1,+m[1]);const d=new Date(s);return isNaN(d)?null:d}
 
-function readTx(text){
+const IGN=/divid|aussch|distribut|zins|interest|vorabpausch|tax|steuer|split|spin|fusion|merger|kapitalmaßn|corporate/i;
+const isTrade=t=>t.sym&&!(IGN.test(t.type)&&!/sell|verkauf|buy|kauf/i.test(t.type))&&(!(isNaN(t.q)||t.q===0)||(t.a===0&&/knock|ausbuch|expir|verfall/i.test(t.type+t.desc)));
+function readCSV(text){
   const {rows,delim}=parseCSV(text);if(rows.length<2)throw new Error('Keine Datenzeilen gefunden.');
   const head=rows[0].map(norm),idx={};
   for(const k in COLS){const i=head.findIndex(h=>COLS[k].includes(h));if(i>=0)idx[k]=i}
   if(idx.amount==null||(idx.date==null&&idx.datetime==null))throw new Error('Spalten für Datum/Betrag nicht gefunden. Ist das der Trade-Republic-Transaktionsexport?');
   const g=(r,k)=>idx[k]==null?'':(r[idx[k]]??'').trim();
-  const tx=rows.slice(1).map((r,n)=>({n,d:dt(g(r,'datetime'))||dt(g(r,'date')),type:g(r,'type'),cat:g(r,'category'),asset:g(r,'asset'),name:g(r,'name'),sym:g(r,'sym'),q:num(g(r,'shares')),p:num(g(r,'price')),a:num(g(r,'amount')),fee:num(g(r,'fee')),tax:num(g(r,'tax')),desc:g(r,'desc')})).filter(t=>t.d);
-  tx.sort((x,y)=>x.d-y.d||x.n-y.n);
-  return {tx,idx,delim,head:rows[0]};
+  const all=rows.slice(1).map((r,n)=>({n,d:dt(g(r,'datetime'))||dt(g(r,'date')),type:g(r,'type'),cat:g(r,'category'),asset:g(r,'asset'),name:g(r,'name'),sym:g(r,'sym'),q:num(g(r,'shares')),p:num(g(r,'price')),a:num(g(r,'amount')),fee:num(g(r,'fee')),tax:num(g(r,'tax')),desc:g(r,'desc'),id:g(r,'id')})).filter(t=>t.d);
+  const types={};
+  for(const t of all){const k=(t.type||'(leer)')+(t.cat?' · '+t.cat:'');const tr=isTrade(t);const dir=tr?direction(t,1):null;types[k]=types[k]||{n:0,as:!tr?'ignoriert (kein Trade)':dir=='B'?'Kauf':dir=='S'?'Verkauf/Ausbuchung':'ignoriert'};types[k].n++}
+  const cols=Object.entries(idx).map(([k,i])=>k+' → „'+rows[0][i]+'“').join(', ');
+  return{tx:all.filter(isTrade),total:all.length,types,delim,cols};
 }
+const keyOf=t=>t.id||[+t.d,t.sym,t.q,t.a,t.type].join('|');
 
 /* ---------- classification ---------- */
 const LEVRX=/(knock[\s-]?out|\bko\b|turbo|mini[\s-]?(future|long|short)|optionsschein|warrant|faktor|factor|hebel|lever|open[\s-]?end|unlimited|\bcall\b|\bput\b|bull|bear|derivat|\b\d+x\b|\bx\d+\b|\blong\b|\bshort\b(?![\s-]*(duration|term|maturity)))/i;
@@ -187,21 +211,30 @@ function guess(i){
   if(/deriv|warrant|option|knock|lever|turbo|zertifikat|certificate/i.test(i.asset))return[true,'Anlageklasse „'+i.asset+'“'];
   if(/etf|fund|fonds|etc|stock|aktie|share|bond|anleihe|crypto|krypto/i.test(i.asset)&&!LEVRX.test(i.name))return[false,'Anlageklasse „'+i.asset+'“'];
   const m=i.name.match(LEVRX);
-  if(m&&!/\b(ucits|msci|ftse|stoxx 600 etf)\b/i.test(i.name))return[true,'Name enthält „'+m[0]+'“'];
+  if(m&&!/\b(ucits|msci|ftse all|stoxx 600 etf)\b/i.test(i.name))return[true,'Name enthält „'+m[0]+'“'];
   return[false,'kein Hebel-Merkmal'];
 }
-const IGN=/divid|aussch|distribut|zins|interest|vorabpausch|tax|steuer|split|spin|fusion|merger|kapitalmaßn|corporate/i;
+const KNOWN=[[/s\s*&\s*p\s*500|sp\s?500|spx/i,'S&P 500'],[/nasdaq[\s-]?100|ndx/i,'Nasdaq 100'],[/\btecdax\b/i,'TecDAX'],[/\bmdax\b/i,'MDAX'],[/\bdax\b/i,'DAX'],[/dow\s?jones|\bdji?a?\b/i,'Dow Jones'],[/euro\s?stoxx\s?50/i,'Euro Stoxx 50'],[/nikkei/i,'Nikkei 225'],[/ftse\s?100/i,'FTSE 100'],[/\bgold\b/i,'Gold'],[/silber|silver/i,'Silber'],[/bitcoin|\bbtc\b/i,'Bitcoin'],[/ethereum|\beth\b/i,'Ethereum'],[/brent|\bwti\b|crude|ölpreis|\boil\b/i,'Öl'],[/eur\s?\/?\s?usd/i,'EUR/USD']];
+const ISS=/\b(hsbc|trinkaus|burkhardt|soci[eé]t[eé]\s*g[eé]n[eé]rale|sg\s*issuer|sg|effekten|vontobel|ubs|goldman\s*sachs|goldman|morgan\s*stanley|citigroup|citi|bnp\s*paribas|bnp|unicredit|hvb|dz\s*bank|deutsche\s*bank|j\.?\s*p\.?\s*morgan|jpmorgan|commerzbank|leonteq|bank|gmbh|ag|b\.?v\.?|n\.?v\.?|plc|s\.?a\.?|se|inc\.?|corp\.?|international|issuance|financial|products|markets|structured|co\.?)\b/gi;
+const PRODW=/\b(turbo[ls]?|knock[\s-]?outs?|ko|mini[\s-]?futures?|futures?|faktor|factor|optionsscheine?|warrants?|calls?|puts?|long|short|open[\s-]?end|unlimited|bull|bear|zertifikat|certificate|endlos|smart|leverage|hebel|stop[\s-]?loss|mini|auf|on|index|idx|aktie|share|stock|eur|usd|pkt|pts)\b/gi;
+function underlying(name){
+  for(const[r,v] of KNOWN)if(r.test(name))return v;
+  let s=' '+name+' ';
+  s=s.replace(/\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}/g,' ').replace(/\b\d+(?:[.,]\d+)?\s*x\b|\bx\s*\d+\b/gi,' ').replace(/[€$%]/g,' ').replace(/\b\d+(?:[.,]\d+)*\b/g,' ');
+  s=s.replace(PRODW,' ').replace(ISS,' ').replace(/[&()\[\],;:+\/]|\s-\s/g,' ').replace(/\s+/g,' ').trim().replace(/^[-.\s]+|[-.\s]+$/g,'');
+  return s||name;
+}
+const sideOf=n=>/\b(short|put|bear|turbos)\b/i.test(n)?'Short':/\b(long|call|bull|turbol)\b/i.test(n)?'Long':'';
 function direction(t,held){
   const s=(t.type+' '+t.desc).toLowerCase();
   if(/sell|verkauf|knock|ausbuch|expir|verfall|fällig|faellig|tilgung|redemp|rückzahl|close/.test(s))return'S';
   if(/buy|kauf|sparplan|savings|saveback|roundup|round_up/.test(s))return'B';
   if(IGN.test(s))return null;
-  if(t.q<0)return'S';
-  if(t.a<0)return'B';if(t.a>0)return'S';
+  if(t.q<0)return'S';if(t.a<0)return'B';if(t.a>0)return'S';
   if(t.a===0)return held>0?'S':'B';
   return null;
 }
-function cashOf(t){ // net cash effect incl. fee, excl. tax
+function cashOf(t){
   const a=isNaN(t.a)?0:t.a,fee=isNaN(t.fee)?0:Math.abs(t.fee),q=Math.abs(t.q);
   if(!fee)return{c:a,fee:0,mode:'—'};
   if(q&&t.p>0){const gross=q*t.p;if(Math.abs(Math.abs(a)-gross)<=Math.max(0.03,gross*0.002))return{c:a-fee,fee,mode:'add'};return{c:a,fee,mode:'incl'}}
@@ -209,105 +242,111 @@ function cashOf(t){ // net cash effect incl. fee, excl. tax
 }
 
 /* ---------- engine ---------- */
-function compute(text){
-  const R=readTx(text);
-  const ins={},types={};let feeAdd=0,feeIncl=0,ignored=0;
-  for(const t of R.tx){
-    const key=(t.type||'(leer)')+(t.cat?' · '+t.cat:'');
-    if(!t.sym||IGN.test(t.type)&&!/sell|verkauf|buy|kauf/i.test(t.type)||(isNaN(t.q)||t.q===0)&&!(t.a===0&&/knock|ausbuch|expir|verfall/i.test(t.type+t.desc))){types[key]=types[key]||{n:0,as:'ignoriert (kein Trade)'};types[key].n++;ignored++;continue}
-    const I=ins[t.sym]||(ins[t.sym]={sym:t.sym,name:t.name||t.sym,asset:t.asset,lots:[],held:0,buy:0,proc:0,real:0,fees:0,tax:0,closes:[],last:t.d,first:t.d,partial:false});
+function compute(txs){
+  const ins={};let feeAdd=0,feeIncl=0;
+  for(const t of txs){
+    const I=ins[t.sym]||(ins[t.sym]={sym:t.sym,name:t.name||t.sym,asset:t.asset,lots:[],held:0,buy:0,proc:0,real:0,fees:0,tax:0,closes:[],last:t.d,first:t.d,partial:false,flows:[]});
     if(t.name)I.name=t.name;if(t.asset)I.asset=t.asset;I.last=t.d;
-    const dir=direction(t,I.held);
-    types[key]=types[key]||{n:0,as:dir=='B'?'Kauf':dir=='S'?'Verkauf/Ausbuchung':'ignoriert'};types[key].n++;
-    if(!dir){ignored++;continue}
+    const dir=direction(t,I.held);if(!dir)continue;
     const {c,fee,mode}=cashOf(t);if(mode=='incl')feeIncl+=fee;else feeAdd+=fee;
-    I.fees+=fee;if(!isNaN(t.tax))I.tax+=t.tax;
+    I.fees+=fee;if(!isNaN(t.tax))I.tax+=t.tax;I.flows.push({d:t.d,c});
     const q=Math.abs(t.q)||0;
-    if(dir=='B'){const cost=-c;I.buy+=cost;I.lots.push({q,cpu:q?cost/q:0});I.held+=q}
-    else{let need=q||I.held,basis=0;const sold=need;
-      while(need>1e-9&&I.lots.length){const L=I.lots[0],take=Math.min(L.q,need);basis+=take*L.cpu;L.q-=take;need-=take;if(L.q<=1e-9)I.lots.shift()}
-      if(need>1e-6){I.partial=true}
+    if(dir=='B'){const cost=-c;I.buy+=cost;I.lots.push({q,cpu:q?cost/q:0,d:t.d});I.held+=q}
+    else{let need=q||I.held,basis=0,opened=null;const sold=need;
+      while(need>1e-9&&I.lots.length){const L=I.lots[0],take=Math.min(L.q,need);if(!opened)opened=L.d;basis+=take*L.cpu;L.q-=take;need-=take;if(L.q<=1e-9)I.lots.shift()}
+      if(need>1e-6)I.partial=true;
       I.held=Math.max(0,I.held-sold);
-      const proc=c;I.proc+=proc;const pnl=proc-basis;I.real+=pnl;
-      I.closes.push({d:t.d,q:sold,basis,proc,pnl,ko:proc===0||/knock|ausbuch|expir|verfall/i.test(t.type+t.desc)})}
+      const pnl=c-basis;I.proc+=c;I.real+=pnl;
+      I.closes.push({d:t.d,open:opened,q:sold,basis,proc:c,pnl,ko:c===0||/knock|ausbuch|expir|verfall/i.test(t.type+t.desc)})}
   }
   const list=Object.values(ins);
   for(const I of list){
     const[g,why]=guess(I);I.guess=g;I.why=why;I.lev=S.ov[I.sym]?S.ov[I.sym]=='lev':g;
+    I.ulAuto=underlying(I.name);I.ul=S.ul[I.sym]||I.ulAuto;I.side=sideOf(I.name);
     I.open=I.lots.reduce((s,L)=>s+L.q*L.cpu,0);if(I.held<1e-9){I.held=0;I.open=0}
-    if(I.lev&&(S.wo[I.sym]||S.allKO)&&I.held>0){const basis=I.open;I.closes.push({d:I.last,q:I.held,basis,proc:0,pnl:-basis,ko:true,manual:true});I.real-=basis;I.open=0;I.held=0;I.lots=[];I.wo=true}
+    if(I.lev&&(S.wo[I.sym]||S.allKO)&&I.held>0){const basis=I.open;I.closes.push({d:I.last,open:I.lots[0]?.d,q:I.held,basis,proc:0,pnl:-basis,ko:true,manual:true});I.real-=basis;I.open=0;I.held=0;I.lots=[];I.wo=true}
   }
-  return{R,list,types,ignored,feeAdd,feeIncl};
+  return{list,feeAdd,feeIncl};
 }
 
 /* ---------- render ---------- */
 let M=null;
 function render(){
-  const has=!!S.raw;
-  $('#empty').classList.toggle('hide',has);$('#dash').classList.toggle('hide',!has);$('#clear').classList.toggle('hide',!has);
+  const has=S.tx.length>0;
+  $('#empty').classList.toggle('hide',has);$('#dash').classList.toggle('hide',!has);
+  const isDemo=S.meta&&/^Beispiel/.test(S.meta.src||'');
+  $('#loadlbl').textContent=has&&!isDemo?'Neuen Export nachladen':'CSV laden';
+  $('#sample').classList.toggle('hide',has&&!isDemo);
   $('#budget').value=S.budget||'';
-  if(!has){$('#title').textContent='Hebel und ETFs, sauber getrennt';$('#srcline').textContent='';return}
-  try{M=compute(S.raw)}catch(e){S.raw=null;render();$('#srcline').textContent='Fehler: '+e.message;return}
+  if(!has){$('#title').textContent='Hebel-Bilanz';return}
+  M=compute(S.tx);
   const L=M.list.filter(i=>i.lev),N=M.list.filter(i=>!i.lev);
   const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
-  const real=sum(L,i=>i.real),open=sum(L,i=>i.open),buys=sum(L,i=>i.buy),proc=sum(L,i=>i.proc),fees=sum(L,i=>i.fees),tax=sum(L,i=>i.tax);
-  const closes=L.flatMap(i=>i.closes.map(c=>({...c,name:i.name,sym:i.sym}))).sort((a,b)=>a.d-b.d);
+  const real=sum(L,i=>i.real),open=sum(L,i=>i.open),fees=sum(L,i=>i.fees),tax=sum(L,i=>i.tax);
+  const closes=L.flatMap(i=>i.closes.map(c=>({...c,name:i.name,sym:i.sym,ul:i.ul,side:i.side}))).sort((a,b)=>a.d-b.d);
   const wins=closes.filter(c=>c.pnl>0),loss=closes.filter(c=>c.pnl<=0);
   const B=+S.budget||0,left=B+real-open;
   const unrealList=L.filter(i=>i.held>0&&S.val[i.sym]!=null&&S.val[i.sym]!==''),unreal=sum(unrealList,i=>(+S.val[i.sym])-i.open);
-  const nInv=sum(N,i=>i.buy)-sum(N,i=>i.proc),nOpen=sum(N,i=>i.open);
-  // peak net cash drawn into leverage
-  let run=0,peak=0;
-  const flows=[];for(const i of L){let held=0;for(const t of M.R.tx){if(t.sym!==i.sym)continue;const d=direction(t,held);if(!d)continue;const{c}=cashOf(t);flows.push({d:t.d,c});if(d=='B')held+=Math.abs(t.q)||0;else held=0}}
-  flows.sort((a,b)=>a.d-b.d);for(const f of flows){run-=f.c;peak=Math.max(peak,run)}
+  let run=0,peak=0;const flows=L.flatMap(i=>i.flows).sort((a,b)=>a.d-b.d);for(const f of flows){run-=f.c;peak=Math.max(peak,run)}
+  const levTx=S.tx.filter(t=>L.some(i=>i.sym===t.sym));
 
-  const d0=M.R.tx[0].d,d1=M.R.tx[M.R.tx.length-1].d;
-  $('#srcline').textContent=(S.src?S.src+' · ':'')+M.R.tx.length+' Buchungen, '+dfmt(d0)+' – '+dfmt(d1);
+  const m=S.meta;
+  $('#srcline').innerHTML=`<span class="saved">✓ Auf diesem Gerät gespeichert</span> · ${esc(levTx.length)} Hebel-Buchungen`+(levTx.length?`, ${esc(dfmt(levTx[0].d))} – ${esc(dfmt(levTx[levTx.length-1].d))}`:'')+(m&&m.at?` · zuletzt importiert ${esc(dfmt(new Date(m.at)))}${m.added!=null?` (+${esc(m.added)} neu)`:''}`:'');
   $('#title').textContent=L.length?'Hebel: '+sg(real)+' realisiert'+(B?(left<0?', Budget um '+f0.format(-left)+' überzogen':', '+f0.format(left)+' vom Topf übrig'):''):'Keine Hebel-Produkte erkannt';
-  $('#dek').textContent=L.length?`${closes.length} geschlossene Hebel-Trades, ${wins.length} davon im Plus. Daneben ${f0.format(nInv)} netto normal investiert – getrennt gerechnet.`:'Prüfe unten bei „Instrumente zuordnen“, ob deine Hebel-Produkte als „Normal“ eingestuft wurden.';
+  const uls=new Set(closes.map(c=>c.ul));
+  $('#dek').textContent=L.length?`${closes.length} geschlossene Trades auf ${uls.size} Basiswerte${uls.size==1?'n':''}, ${wins.length} davon im Plus.`:'Prüfe unten bei „Nicht als Hebel erkannt“, ob deine Hebel-Produkte dort gelandet sind.';
 
   const avgW=wins.length?sum(wins,c=>c.pnl)/wins.length:0,avgL=loss.length?sum(loss,c=>c.pnl)/loss.length:0;
   $('#kpis').innerHTML=[
-    [sg(real),'Hebel-G/V realisiert',cls(real)],
-    [B?f0.format(left):'–','Hebel-Topf übrig'+(B?' von '+f0.format(B):' (Budget setzen)'),B?cls(left<0?-1:0):''],
-    [f0.format(open),'In offenen Hebel-Positionen'+(unrealList.length?' · '+sg(unreal)+' unreal.':''),''],
+    [sg(real),'G/V realisiert',cls(real)],
+    [B?f0.format(left):'–','Hebel-Topf übrig'+(B?' von '+f0.format(B):' (Budget setzen)'),B&&left<0?'neg':''],
+    [f0.format(open),'In offenen Positionen'+(unrealList.length?' · '+sg(unreal)+' unreal.':''),''],
     [closes.length?Math.round(wins.length/closes.length*100)+' %':'–','Trefferquote · Ø '+sg(avgW)+' / '+sg(avgL),''],
-    [f0.format(nInv),'Normal netto investiert ('+((n=>n+(n==1?' Position':' Positionen'))(N.filter(i=>i.held>0).length))+')','']
+    [f0.format(fees),'Ordergebühren gesamt','']
   ].map(([v,l,c])=>`<div class="kpi"><b class="${c}">${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
 
-  // meter
   if(B){const lost=Math.max(0,-real),gain=Math.max(0,real),cap=Math.max(B+gain,lost+open,1);
     const parts=[[open,'var(--teal)','Gebunden in offenen Positionen'],[Math.min(lost,B+gain),'var(--loss)','Verloren (realisiert)'],[Math.max(0,left),'var(--pale)','Frei im Topf']];
-    $('#meter').innerHTML=parts.filter(p=>p[0]>0).map(p=>`<i style="width:${p[0]/cap*100}%;background:${p[1]}" title="${esc(p[2])}"></i>`).join('');
+    $('#meter').innerHTML=parts.filter(p=>p[0]>0).map(p=>`<i style="width:${p[0]/cap*100}%;background:${p[1]}"></i>`).join('');
     $('#meter').setAttribute('aria-label',parts.map(p=>p[2]+' '+f0.format(p[0])).join(', '));
     $('#mlegend').innerHTML=parts.map(p=>`<span><em style="background:${p[1]};${p[1]=='var(--pale)'?'outline:1px solid var(--rule)':''}"></em>${esc(p[2])} ${esc(f0.format(p[0]))}</span>`).join('')+(gain?`<span>inkl. ${esc(f0.format(gain))} Gewinn im Topf</span>`:'');
     $('#meterbox').classList.remove('hide')}else $('#meterbox').classList.add('hide');
-  $('#warn').innerHTML=B&&left<0?`<div class="warn"><b>Du hebelst mit ETF-Geld.</b> Verluste plus offene Positionen übersteigen dein Hebel-Budget um ${esc(f0.format(-left))}. Höchster netto gebundener Betrag bisher: ${esc(f0.format(peak))}.</div>`:`<p class="note" style="margin-top:10px">Höchster netto gebundener Betrag im Hebel bisher: ${esc(f0.format(peak))} · Gebühren Hebel: ${esc(f2.format(fees))} · Steuern auf Hebel-Trades (separat): ${esc(sg(tax,f2))}</p>`;
+  $('#warn').innerHTML=B&&left<0?`<div class="warn"><b>Budget überzogen.</b> Verluste plus offene Positionen liegen ${esc(f0.format(-left))} über deinem Hebel-Budget. Höchster netto gebundener Betrag bisher: ${esc(f0.format(peak))}.</div>`:`<p class="note" style="margin-top:10px">Höchster netto gebundener Betrag bisher: ${esc(f0.format(peak))} · Steuern auf Hebel-Trades (separat): ${esc(sg(tax,f2))}</p>`;
 
-  // charts data
+  // charts
   const pts=[];let acc=0;const fb=L.length?new Date(Math.min(...L.map(i=>+i.first))):null;
   if(fb)pts.push({d:fb,v:0,label:'Start'});
-  for(const c of closes){acc+=c.pnl;pts.push({d:c.d,v:acc,label:c.name,p:c.pnl})}
+  for(const c of closes){acc+=c.pnl;pts.push({d:c.d,v:acc,label:c.ul+(c.side?' '+c.side:''),p:c.pnl})}
   window.__pts=pts;
   const mm={};for(const c of closes){const k=c.d.getFullYear()+'-'+String(c.d.getMonth()+1).padStart(2,'0');mm[k]=(mm[k]||0)+c.pnl}
   if(fb){const a=new Date(fb.getFullYear(),fb.getMonth(),1),b=closes.length?closes[closes.length-1].d:fb;for(let x=new Date(a);x<=b;x.setMonth(x.getMonth()+1)){const k=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');mm[k]=mm[k]||0}}
   window.__mon=Object.keys(mm).sort().map(k=>({k,v:mm[k],l:MON[+k.slice(5)-1]+' '+k.slice(2,4)}));
   drawLine();drawBars();
 
-  // closes table
-  $('#closenote').textContent=closes.length?`${closes.length} Trades · Summe Einsatz ${f0.format(sum(closes,c=>c.basis))} · Summe Erlös ${f0.format(sum(closes,c=>c.proc))}`:'Noch keine geschlossenen Hebel-Trades.';
-  $('#ct').innerHTML=closes.length?'<thead><tr><th>Datum</th><th>Produkt</th><th class="n">Einsatz</th><th class="n">Erlös</th><th class="n">G/V</th><th class="n">%</th></tr></thead><tbody>'+closes.slice().reverse().map(c=>`<tr><td class="n" style="text-align:left">${esc(dfmt(c.d))}</td><td>${esc(c.name)}${c.ko?' <span class="isin">'+(c.manual?'manuell ausgebucht':'Knock-out/Ausbuchung')+'</span>':''}</td><td class="n">${esc(f2.format(c.basis))}</td><td class="n">${esc(f2.format(c.proc))}</td><td class="n ${cls(c.pnl)}">${esc(sg(c.pnl,f2))}</td><td class="n ${cls(c.pnl)}">${c.basis?esc((c.pnl/c.basis*100).toFixed(0))+' %':'–'}</td></tr>`).join('')+'</tbody>':'';
+  // by underlying
+  const G={};for(const c of closes){const g=G[c.ul]||(G[c.ul]={ul:c.ul,n:0,w:0,pnl:0,in:0,long:0,short:0});g.n++;if(c.pnl>0)g.w++;g.pnl+=c.pnl;g.in+=c.basis;if(c.side=='Long')g.long++;if(c.side=='Short')g.short++}
+  const openBy={};for(const i of L)if(i.held>0)openBy[i.ul]=(openBy[i.ul]||0)+i.open;
+  const gl=Object.values(G).sort((a,b)=>b.pnl-a.pnl);
+  $('#ut').innerHTML=gl.length?'<thead><tr><th>Basiswert</th><th class="n">Trades</th><th class="n">Treffer</th><th class="n">Eingesetzt</th><th class="n">G/V</th><th class="n">Offen</th></tr></thead><tbody>'+gl.map(g=>`<tr><td class="ul">${esc(g.ul)} <span class="isin">${g.long?esc(g.long)+'× Long ':''}${g.short?esc(g.short)+'× Short':''}</span></td><td class="n">${esc(g.n)}</td><td class="n">${esc(Math.round(g.w/g.n*100))} %</td><td class="n">${esc(f0.format(g.in))}</td><td class="n ${cls(g.pnl)}">${esc(sg(g.pnl,f2))}</td><td class="n">${openBy[g.ul]?esc(f0.format(openBy[g.ul])):'–'}</td></tr>`).join('')+'</tbody>':'';
 
-  // instruments
-  const rows=M.list.slice().sort((a,b)=>(b.lev-a.lev)||(b.last-a.last));
-  $('#it').innerHTML='<thead><tr><th>Instrument</th><th>Zuordnung</th><th class="n">Bestand</th><th class="n">Einstand offen</th><th class="n">G/V realisiert</th><th>Offene Position</th></tr></thead><tbody>'+rows.map(i=>`<tr><td>${esc(i.name)}<div class="isin">${esc(i.sym)} · ${esc(i.why)}${S.ov[i.sym]?' · manuell':''}${i.partial?' · <b class="neg">Käufe fehlen im Export</b>':''}</div></td>
-  <td><span class="seg" data-sym="${esc(i.sym)}"><button data-v="lev" aria-pressed="${i.lev}">Hebel</button><button data-v="norm" aria-pressed="${!i.lev}">Normal</button></span></td>
+  // closes
+  $('#closenote').textContent=closes.length?`${closes.length} Trades · eingesetzt ${f0.format(sum(closes,c=>c.basis))} · zurückbekommen ${f0.format(sum(closes,c=>c.proc))}`:'Noch keine geschlossenen Hebel-Trades.';
+  $('#ct').innerHTML=closes.length?'<thead><tr><th>Basiswert</th><th>Zeitraum</th><th>Produkt</th><th class="n">Einsatz</th><th class="n">Erlös</th><th class="n">G/V</th></tr></thead><tbody>'+closes.slice().reverse().map(c=>`<tr><td><span class="ul">${esc(c.ul)}</span>${c.side?`<span class="badge ${c.side=='Long'?'pos':'neg'}">${esc(c.side)}</span>`:''}</td><td style="white-space:nowrap">${c.open&&dfmt(c.open)!==dfmt(c.d)?esc(dfmt(c.open))+' – ':''}${esc(dfmt(c.d))}</td><td>${esc(c.name)}<div class="isin">${esc(c.sym)}${c.ko?' · '+(c.manual?'manuell ausgebucht':'Knock-out'):''}</div></td><td class="n">${esc(f2.format(c.basis))}</td><td class="n">${esc(f2.format(c.proc))}</td><td class="n ${cls(c.pnl)}">${esc(sg(c.pnl,f2))}${c.basis?` <span class="isin">${esc((c.pnl/c.basis*100).toFixed(0))} %</span>`:''}</td></tr>`).join('')+'</tbody>':'';
+
+  // lev instruments
+  const rows=L.slice().sort((a,b)=>(b.held>0)-(a.held>0)||(b.last-a.last));
+  $('#it').innerHTML=rows.length?'<thead><tr><th>Basiswert</th><th>Produkt</th><th class="n">Bestand</th><th class="n">Einstand offen</th><th class="n">G/V</th><th>Offene Position</th><th></th></tr></thead><tbody>'+rows.map(i=>`<tr><td><input class="ulin" data-ul="${esc(i.sym)}" value="${esc(i.ul)}" aria-label="Basiswert"></td><td>${esc(i.name)}${i.side?`<span class="badge ${i.side=='Long'?'pos':'neg'}">${esc(i.side)}</span>`:''}<div class="isin">${esc(i.sym)}${i.partial?' · <b class="neg">Käufe fehlen im Export</b>':''}</div></td>
   <td class="n">${i.held?esc(+i.held.toFixed(4)):'–'}</td><td class="n">${i.open?esc(f2.format(i.open)):'–'}</td><td class="n ${cls(i.real)}">${i.closes.length?esc(sg(i.real,f2)):'–'}</td>
-  <td class="small">${i.lev&&(i.held>0||i.wo)?(i.wo?`<button data-wo="${esc(i.sym)}">Ausbuchung zurücknehmen</button>`:`<input type="number" step="0.01" placeholder="Wert €" aria-label="Aktueller Wert" data-val="${esc(i.sym)}" value="${esc(S.val[i.sym]??'')}"> <button data-wo="${esc(i.sym)}">Ausgeknockt</button>`):''}</td></tr>`).join('')+'</tbody>';
+  <td class="small">${i.held>0||i.wo?(i.wo&&!S.allKO?`<button data-wo="${esc(i.sym)}">Ausbuchung zurücknehmen</button>`:i.wo?'als Knock-out gewertet':`<input type="number" step="0.01" placeholder="Wert €" aria-label="Aktueller Wert" data-val="${esc(i.sym)}" value="${esc(S.val[i.sym]??'')}"> <button data-wo="${esc(i.sym)}">Ausgeknockt</button>`):''}</td>
+  <td class="small"><button data-set="norm" data-sym="${esc(i.sym)}">Kein Hebel</button></td></tr>`).join('')+'</tbody>':'';
+
+  // hidden non-leverage
+  $('#normbox').classList.toggle('hide',!N.length);
+  $('#normsum').textContent=`Nicht als Hebel erkannt (${N.length})`;
+  $('#nt').innerHTML=N.length?'<thead><tr><th>Produkt</th><th>Grund</th><th></th></tr></thead><tbody>'+N.sort((a,b)=>b.last-a.last).map(i=>`<tr><td>${esc(i.name)}<div class="isin">${esc(i.sym)}</div></td><td class="isin">${esc(i.why)}${S.ov[i.sym]?' · manuell':''}</td><td class="small"><button data-set="lev" data-sym="${esc(i.sym)}">Ist Hebel</button></td></tr>`).join('')+'</tbody>':'';
 
   // check
-  const cols=Object.entries(M.R.idx).map(([k,i])=>k+' → „'+M.R.head[i]+'“').join(', ');
-  $('#checkbody').innerHTML=`<p>Trennzeichen „${esc(M.R.delim=='\t'?'Tab':M.R.delim)}“. Erkannte Spalten: ${esc(cols)}.</p><p>Gebühren: ${esc(f2.format(M.feeAdd))} zusätzlich zum Betrag abgezogen, ${esc(f2.format(M.feeIncl))} waren schon im Betrag enthalten (erkannt über Stück × Kurs).</p><div class="scroll"><table><thead><tr><th>Typ · Kategorie im Export</th><th class="n">Zeilen</th><th>Behandelt als</th></tr></thead><tbody>${Object.entries(M.types).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${v.n}</td><td>${esc(v.as)}</td></tr>`).join('')}</tbody></table></div>`;
+  $('#checkbody').innerHTML=`<p>Gespeichert: ${esc(S.tx.length)} Wertpapier-Buchungen (Konto-, Karten- und Zinsbuchungen werden gar nicht erst gespeichert). Speicherort: ${esc(m&&m.where||'IndexedDB')} auf diesem Gerät.</p>`+(m&&m.types?`<p>Letzter Import: ${esc(m.total)} Zeilen, Trennzeichen „${esc(m.delim=='\t'?'Tab':m.delim)}“. Erkannte Spalten: ${esc(m.cols)}.</p><p>Gebühren: ${esc(f2.format(M.feeAdd))} zusätzlich zum Betrag abgezogen, ${esc(f2.format(M.feeIncl))} waren schon im Betrag enthalten.</p><div class="scroll"><table><thead><tr><th>Typ · Kategorie im Export</th><th class="n">Zeilen</th><th>Behandelt als</th></tr></thead><tbody>${Object.entries(m.types).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${esc(v.n)}</td><td>${esc(v.as)}</td></tr>`).join('')}</tbody></table></div>`:'');
 }
 
 /* ---------- charts ---------- */
@@ -320,17 +359,17 @@ function drawLine(){const s=$('#s1'),tip=$('#t1'),P=window.__pts||[];if(!s.clien
   const x=d=>l+(+d-t0)/(t1-t0)*(W-l-r),y=v=>t+(hi-v)/(hi-lo||1)*(H-t-b);
   let path='M'+x(P[0].d)+','+y(0);for(let i=1;i<P.length;i++)path+='H'+x(P[i].d)+'V'+y(P[i].v);
   const last=P[P.length-1];
-  s.innerHTML=ticks.map(v=>`<line x1="${l}" x2="${W-r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)" ${v===0?'stroke="var(--mute)"':''}/><text x="${l-6}" y="${y(v)+4}" text-anchor="end">${esc(short(v))}</text>`).join('')+
+  s.innerHTML=ticks.map(v=>`<line x1="${l}" x2="${W-r}" y1="${y(v)}" y2="${y(v)}" stroke="${v===0?'var(--mute)':'var(--rule)'}"/><text x="${l-6}" y="${y(v)+4}" text-anchor="end">${esc(short(v))}</text>`).join('')+
   `<text x="${l}" y="${H-6}">${esc(dfmt(P[0].d))}</text><text x="${W-r}" y="${H-6}" text-anchor="end">${esc(dfmt(last.d))}</text>`+
   `<path d="${path}" fill="none" stroke="${last.v>=0?'var(--gain)':'var(--loss)'}" stroke-width="2" stroke-linejoin="round"/>`+
   P.slice(1).map(p=>`<circle cx="${x(p.d)}" cy="${y(p.v)}" r="3.5" fill="${p.p>0?'var(--gain)':'var(--loss)'}" stroke="var(--bg)" stroke-width="2"/>`).join('')+
   `<circle id="hov" r="6" fill="none" stroke="var(--ink)" stroke-width="2" visibility="hidden"/><rect x="${l}" y="0" width="${W-l-r}" height="${H}" fill="transparent" id="hit1"/>`;
-  const hov=s.querySelector('#hov');
-  s.querySelector('#hit1').onpointermove=e=>{const bx=s.getBoundingClientRect(),mx=e.clientX-bx.left;let bi=1,bd=1e9;for(let i=1;i<P.length;i++){const dd=Math.abs(x(P[i].d)-mx);if(dd<bd){bd=dd;bi=i}}const p=P[bi];
+  const hov=s.querySelector('#hov'),hit=s.querySelector('#hit1');
+  hit.onpointermove=e=>{const bx=s.getBoundingClientRect(),mx=e.clientX-bx.left;let bi=1,bd=1e9;for(let i=1;i<P.length;i++){const dd=Math.abs(x(P[i].d)-mx);if(dd<bd){bd=dd;bi=i}}const p=P[bi];
     hov.setAttribute('cx',x(p.d));hov.setAttribute('cy',y(p.v));hov.setAttribute('visibility','visible');
-    tip.textContent=`${dfmt(p.d)} · ${p.label}: ${sg(p.p,f2)} → kumuliert ${sg(p.v,f2)}`;tip.classList.remove('hide');
+    tip.textContent=`${dfmt(p.d)} · ${p.label}: ${sg(p.p,f2)} → gesamt ${sg(p.v,f2)}`;tip.classList.remove('hide');
     const tw=tip.offsetWidth;tip.style.left=Math.min(Math.max(0,x(p.d)-tw/2),W-tw)+'px';tip.style.top=Math.max(0,y(p.v)-40)+'px'};
-  s.querySelector('#hit1').onpointerleave=()=>{hov.setAttribute('visibility','hidden');tip.classList.add('hide')};
+  hit.onpointerleave=()=>{hov.setAttribute('visibility','hidden');tip.classList.add('hide')};
 }
 function drawBars(){const s=$('#s2'),tip=$('#t2'),D=window.__mon||[];if(!s.clientWidth)return;const{W,H,l,r,t,b}=frame(s);
   if(!D.some(d=>d.v)){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Noch keine Monatswerte</text>`;return}
@@ -348,37 +387,57 @@ const ro1=new ResizeObserver(()=>drawLine());ro1.observe($('#s1'));const ro2=new
 /* ---------- sample ---------- */
 function sample(){
   const H='datetime,date,account_type,category,type,asset_class,name,symbol,shares,price,amount,fee,tax,currency,description,transaction_id';
-  const rows=[],add=(d,type,asset,name,sym,q,p,a,fee,tax,cat='TRADING')=>rows.push([d+'T10:00:00+01:00',d,'DEFAULT',cat,type,asset,'"'+name+'"',sym,q,p,a,fee,tax,'EUR','',rows.length+1].join(','));
-  for(let m=1;m<=11;m++){const d='2026-'+String(m).padStart(2,'0')+'-02',p=(100+m*1.1).toFixed(2);add(d,'DEPOSIT','','','',0,'',600,'','','CASH');add(d,'SAVINGS_PLAN','FUND','iShares Core MSCI World USD (Acc)','IE00B4L5Y983',(500/p).toFixed(6),p,-500,0,'')}
+  const rows=[],add=(d,type,asset,name,sym,q,p,a,fee,tax,cat='TRADING')=>rows.push([d+'T10:00:00+01:00',d,'DEFAULT',cat,type,asset,'"'+name+'"',sym,q,p,a,fee,tax,'EUR','','demo-'+(rows.length+1)].join(','));
   const K='DERIVATIVE';
-  add('2026-03-10','BUY',K,'NVIDIA Turbo Long','DE000BSP0001',100,2.5,-250,-1,'');add('2026-03-18','SELL',K,'NVIDIA Turbo Long','DE000BSP0001',100,3.4,340,-1,-23.2);
-  add('2026-04-02','BUY',K,'DAX Knock-Out Short','DE000BSP0002',200,1.2,-240,-1,'');add('2026-04-09','KNOCK_OUT',K,'DAX Knock-Out Short','DE000BSP0002',-200,0,0,'','');
-  add('2026-05-14','BUY',K,'Tesla Turbo Long','DE000BSP0003',50,4,-200,-1,'');add('2026-05-20','SELL',K,'Tesla Turbo Long','DE000BSP0003',50,2.9,145,-1,'');
-  add('2026-06-03','BUY',K,'Gold Faktor 5x Long','DE000BSP0004',30,10,-300,-1,'');add('2026-06-25','SELL',K,'Gold Faktor 5x Long','DE000BSP0004',15,12.5,187.5,-1,'');
-  add('2026-08-12','BUY',K,'Nasdaq-100 Turbo Long','DE000BSP0005',100,3,-300,-1,'');add('2026-08-20','SELL',K,'Nasdaq-100 Turbo Long','DE000BSP0005',100,1.1,110,-1,'');
-  add('2026-10-06','BUY',K,'NVIDIA Turbo Long','DE000BSP0001',80,3,-240,-1,'');add('2026-10-21','SELL',K,'NVIDIA Turbo Long','DE000BSP0001',80,4.2,336,-1,'');
-  add('2026-11-12','BUY',K,'S&P 500 Knock-Out Long','DE000BSP0006',100,2,-200,-1,'');
+  add('2026-03-02','DEPOSIT','','','',0,'',1000,'','','CASH');
+  add('2026-03-10','BUY',K,'HSBC Trinkaus Turbo Long Open End NVIDIA Corp.','DE000BSP0001',100,2.5,-250,-1,'');add('2026-03-18','SELL',K,'HSBC Trinkaus Turbo Long Open End NVIDIA Corp.','DE000BSP0001',100,3.4,340,-1,-23.2);
+  add('2026-04-02','BUY',K,'Société Générale Knock-Out Short DAX 23.500','DE000BSP0002',200,1.2,-240,-1,'');add('2026-04-09','KNOCK_OUT',K,'Société Générale Knock-Out Short DAX 23.500','DE000BSP0002',-200,0,0,'','');
+  add('2026-05-14','BUY',K,'Vontobel Turbo Long Tesla Inc. 180','DE000BSP0003',50,4,-200,-1,'');add('2026-05-20','SELL',K,'Vontobel Turbo Long Tesla Inc. 180','DE000BSP0003',50,2.9,145,-1,'');
+  add('2026-06-03','BUY',K,'Faktor 5x Long Gold','DE000BSP0004',30,10,-300,-1,'');add('2026-06-25','SELL',K,'Faktor 5x Long Gold','DE000BSP0004',15,12.5,187.5,-1,'');
+  add('2026-08-12','BUY',K,'HSBC Turbo Long Nasdaq-100 19.800','DE000BSP0005',100,3,-300,-1,'');add('2026-08-20','SELL',K,'HSBC Turbo Long Nasdaq-100 19.800','DE000BSP0005',100,1.1,110,-1,'');
+  add('2026-10-06','BUY',K,'HSBC Trinkaus Turbo Long Open End NVIDIA Corp.','DE000BSP0001',80,3,-240,-1,'');add('2026-10-21','SELL',K,'HSBC Trinkaus Turbo Long Open End NVIDIA Corp.','DE000BSP0001',80,4.2,336,-1,'');
+  add('2026-11-12','BUY',K,'Société Générale Knock-Out Long S&P 500 6.100','DE000BSP0006',100,2,-200,-1,'');
   return H+'\n'+rows.join('\n');
 }
 
-/* ---------- events ---------- */
-function load(text,src){S.raw=text;S.src=src;try{compute(text)}catch(e){S.raw=null;$('#srcline').textContent='Fehler: '+e.message;return}LS.set('raw',text);LS.set('src',src);render()}
-$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>load(t,f.name));e.target.value=''};
-$('#sample').onclick=()=>load(sample(),'Beispieldaten (erfunden)');
-$('#clear').onclick=()=>{S.raw=null;S.src='';LS.del('raw');LS.del('src');render()};
+/* ---------- import & persistence ---------- */
+async function importCSV(text,src,replace){
+  let r;try{r=readCSV(text)}catch(e){$('#srcline').textContent='Fehler: '+e.message;return}
+  const base=replace?[]:S.tx,seen=new Set(base.map(keyOf));let added=0;const merged=base.slice();
+  for(const t of r.tx){const k=keyOf(t);if(!seen.has(k)){seen.add(k);merged.push(t);added++}}
+  merged.sort((a,b)=>a.d-b.d||a.n-b.n);
+  S.tx=merged;
+  const where=await DB.set('tx',merged);
+  S.meta={at:Date.now(),src,added,total:r.total,types:r.types,delim:r.delim,cols:r.cols,where};
+  await DB.set('meta',S.meta);
+  render();
+}
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>importCSV(t,f.name,S.meta&&/^Beispiel/.test(S.meta.src||'')));e.target.value=''};
+$('#sample').onclick=()=>importCSV(sample(),'Beispieldaten (erfunden)',true);
+let armed=false;
+$('#clear').onclick=async()=>{if(!armed){armed=true;$('#clear').textContent='Wirklich alles löschen? Nochmal tippen';setTimeout(()=>{armed=false;$('#clear').textContent='Alle gespeicherten Daten löschen'},4000);return}
+  armed=false;$('#clear').textContent='Alle gespeicherten Daten löschen';await DB.del('tx');await DB.del('meta');['ov','wo','val','ul','allKO'].forEach(k=>LS.del(k));S={...S,tx:[],meta:null,ov:{},wo:{},val:{},ul:{},allKO:false};$('#allko').checked=false;render()};
 $('#budget').oninput=e=>{S.budget=+e.target.value||0;LS.set('budget',S.budget);render();$('#budget').focus()};
 const dz=$('#empty');['dragover','dragenter'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('on')}));
 document.addEventListener('dragleave',()=>dz.classList.remove('on'));
-document.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('on');const f=e.dataTransfer.files[0];if(f)f.text().then(t=>load(t,f.name))});
-$('#it').addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;
-  if(bt.dataset.v){const sym=bt.parentElement.dataset.sym,I=M.list.find(i=>i.sym===sym);if(bt.dataset.v===(I.guess?'lev':'norm'))delete S.ov[sym];else S.ov[sym]=bt.dataset.v;LS.set('ov',S.ov);render()}
+document.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('on');const f=e.dataTransfer.files[0];if(f)f.text().then(t=>importCSV(t,f.name,false))});
+document.addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;
+  if(bt.dataset.set){const sym=bt.dataset.sym,I=M.list.find(i=>i.sym===sym);if(bt.dataset.set===(I.guess?'lev':'norm'))delete S.ov[sym];else S.ov[sym]=bt.dataset.set;LS.set('ov',S.ov);render()}
   if(bt.dataset.wo){const sym=bt.dataset.wo;if(S.wo[sym])delete S.wo[sym];else S.wo[sym]=1;LS.set('wo',S.wo);render()}});
-$('#it').addEventListener('change',e=>{const el=e.target.closest('[data-val]');if(!el)return;if(el.value==='')delete S.val[el.dataset.val];else S.val[el.dataset.val]=el.value;LS.set('val',S.val);render()});
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+$('#it').addEventListener('change',e=>{const v=e.target.closest('[data-val]'),u=e.target.closest('[data-ul]');
+  if(v){if(v.value==='')delete S.val[v.dataset.val];else S.val[v.dataset.val]=v.value;LS.set('val',S.val);render()}
+  if(u){const I=M.list.find(i=>i.sym===u.dataset.ul);const val=u.value.trim();if(!val||val===I.ulAuto)delete S.ul[u.dataset.ul];else S.ul[u.dataset.ul]=val;LS.set('ul',S.ul);render()}});
 $('#allko').checked=S.allKO;
 $('#allko').onchange=e=>{S.allKO=e.target.checked;LS.set('allKO',S.allKO);render()};
-render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+(async()=>{
+  // migrate data from the first version (CSV text in localStorage)
+  const old=LS.get('raw',null);
+  if(old){try{const r=readCSV(old);S.tx=r.tx;const where=await DB.set('tx',r.tx);S.meta={at:Date.now(),src:LS.get('src',''),added:null,total:r.total,types:r.types,delim:r.delim,cols:r.cols,where};await DB.set('meta',S.meta);LS.del('raw');LS.del('src')}catch(e){}}
+  else{S.tx=(await DB.get('tx'))||[];S.meta=(await DB.get('meta'))||null}
+  render();
+})();
 }
 </script>
 </body>
