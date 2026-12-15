@@ -82,6 +82,7 @@ tfoot td{border-top:1px solid var(--ink);border-bottom:0}
 .tabs{position:sticky;top:0;z-index:5;display:flex;gap:4px;padding:8px max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--rule);overflow-x:auto}
 .tabs button{flex:1 1 auto;max-width:260px;border:0;border-radius:8px;background:transparent;font-weight:600;font-size:15px;padding:0 12px;color:var(--mute);white-space:nowrap}
 @media(max-width:420px){.tabs{gap:2px;padding-inline:10px}.tabs button{font-size:14px;padding:0 8px}}
+@media(max-width:400px){.tabs button{font-size:13.5px;padding:0 6px}}
 .tabs button[aria-selected=true]{background:var(--teal);color:#fff}
 .kpis.hk{margin-top:18px}
 .sumline{font-size:17px;margin-bottom:18px}
@@ -100,6 +101,31 @@ tfoot td{border-top:1px solid var(--ink);border-bottom:0}
 .foot button{min-height:36px;font-size:13px;padding:0 10px;white-space:nowrap}
 .chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px;margin-top:18px}.chk input{width:20px;height:20px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+.calhead{display:flex;align-items:center;gap:8px}
+.calhead h2{flex:1;text-align:center;margin:0;font-size:21px}
+.calhead button{min-width:48px;padding:0;font-size:22px;line-height:1}
+.calhead button:disabled{opacity:.3;cursor:default}
+.cal{margin-top:18px;display:flex;flex-direction:column;gap:3px}
+.cw,.cr{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.1fr);gap:3px}
+.cw span{font-size:11px;color:var(--mute);text-align:center}
+.cd{min-height:54px;min-width:0;padding:4px 1px 5px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:space-between;font:inherit}
+.cd:disabled{cursor:default;color:var(--ink)}
+.cd b{font-size:11px;font-weight:500;color:var(--mute);align-self:flex-start;padding-left:4px;line-height:1.2}
+.cd i{font-style:normal;font-weight:650;font-size:13px;line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}
+.cd i.dot{color:var(--mute);font-weight:400}
+.cd.empty{border:0;background:transparent}
+.cd.today{border-color:var(--ink)}
+.cd[aria-pressed=true]{outline:2px solid var(--teal);outline-offset:1px}
+.cd.wk{border:0;background:var(--pale);justify-content:center}
+.cd.wk i.pos{color:var(--gain)}.cd.wk i.neg{color:var(--loss)}
+#calday{margin-top:26px;scroll-margin-top:70px}
+#calday h2{margin:0 0 4px}
+.dh{font-size:15px;margin:22px 0 0}
+.trl{list-style:none;margin:6px 0 0;padding:0}
+.trl li{border-bottom:1px solid var(--rule);padding:12px 0;display:flex;flex-direction:column;gap:3px}
+.trh{display:flex;align-items:baseline;gap:6px}
+.tco{font-weight:700;font-size:17px}
+.trh .pl{font-size:16px}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 <header class="band top"><div class="wrap">
@@ -121,6 +147,7 @@ tfoot td{border-top:1px solid var(--ink);border-bottom:0}
 <nav class="tabs hide" id="tabs" role="tablist" aria-label="Ansicht">
   <button role="tab" data-tab="aktiv" id="tab-aktiv">Aktiv</button>
   <button role="tab" data-tab="abgeschlossen" id="tab-abgeschlossen">Abgeschlossen</button>
+  <button role="tab" data-tab="kalender" id="tab-kalender">Kalender</button>
   <button role="tab" data-tab="daten" id="tab-daten">Daten</button>
 </nav>
 
@@ -154,6 +181,19 @@ tfoot td{border-top:1px solid var(--ink);border-bottom:0}
       <h2>Verlauf</h2><p class="note">Realisierter Gewinn/Verlust, aufsummiert, nach Gebühren, vor Steuern</p>
       <div class="fig" id="f1"><svg id="s1"></svg><div class="tip hide" id="t1"></div></div>
     </section>
+  </section>
+
+  <!-- KALENDER -->
+  <section id="v-kalender" class="view hide" role="tabpanel">
+    <div class="calhead">
+      <button id="calprev" aria-label="Vorheriger Monat mit Trades">‹</button>
+      <h2 id="caltitle" aria-live="polite"></h2>
+      <button id="calnext" aria-label="Nächster Monat mit Trades">›</button>
+    </div>
+    <div class="kpis" id="calkpis"></div>
+    <div class="cal" id="calgrid"></div>
+    <p class="note">Realisierter Gewinn/Verlust je Tag (Verkäufe und Knock-outs), nach Gebühren, vor Steuern. Knock-outs zählen am Buchungstag – Trade Republic bucht sie oft erst in der Nacht danach. • = nur gekauft. Tippe auf einen Tag.</p>
+    <section id="calday"></section>
   </section>
 
   <!-- DATEN -->
@@ -190,6 +230,7 @@ tfoot td{border-top:1px solid var(--ink);border-bottom:0}
         <li><b>Gewinn/Verlust</b> = Zurückbekommen − Reingesteckt, vor Steuern. Teilverkäufe werden nach FIFO verrechnet und als ein Trade angezeigt.</li>
         <li><b>Noch nicht gebuchter Verkauf</b> (Betrag im Export leer): vorläufig Stück × Kurs − 1 € Gebühr. Beim nächsten Export ersetzt die echte Buchung den Schätzwert.</li>
         <li><b>Diesen Monat</b> = Gewinn/Verlust aller Verkäufe und Knock-outs mit Datum in diesem Kalendermonat.</li>
+        <li><b>Kalender</b>: Ein Tag zeigt den Gewinn/Verlust der Verkäufe und Knock-outs mit diesem Buchungsdatum. Teilverkäufe eines Hebels am selben Tag sind zusammengefasst. Was du über Nacht hältst, steht beim Kauftag unter „gekauft und gehalten“.</li>
         <li><b>Topf übrig</b> = Budget − realisierte Verluste − Geld in aktiven Hebeln. Gewinne fließen bewusst nicht zurück.</li>
         <li><b>Aktive Hebel</b> zählen nicht zum Gewinn/Verlust, bis du sie verkaufst. Den aktuellen Stand kannst du je Hebel eintragen.</li>
         <li><b>Steuern</b> separat: Trade Republic verrechnet Verluste depotweit („Tax Optimisation“), das lässt sich keinem Hebel zuordnen.</li>
@@ -351,7 +392,7 @@ function compute(all){
   const ins={};let feeAdd=0,feeIncl=0;
   const newRound=(I,d)=>{I.cur={start:d,closes:[]};I.rounds.push(I.cur);return I.cur};
   for(const t of txs){
-    const I=ins[t.sym]||(ins[t.sym]={sym:t.sym,name:t.name||t.sym,asset:t.asset,raw:'',kindSrc:'',lots:[],held:0,buy:0,proc:0,real:0,fees:0,tax:0,closes:[],rounds:[],cur:null,prev:null,last:t.d,first:t.d,partial:false,flows:[],resid:0});
+    const I=ins[t.sym]||(ins[t.sym]={sym:t.sym,name:t.name||t.sym,asset:t.asset,raw:'',kindSrc:'',lots:[],buys:[],held:0,buy:0,proc:0,real:0,fees:0,tax:0,closes:[],rounds:[],cur:null,prev:null,last:t.d,first:t.d,partial:false,flows:[],resid:0});
     if(t.name)I.name=t.name;if(t.asset)I.asset=t.asset;I.last=t.d;
     if(!I.raw){const r=rawUL(t.desc);if(r){I.raw=r;I.kindSrc=t.desc}}
     const dir=direction(t,I.held);if(!dir)continue;
@@ -359,7 +400,7 @@ function compute(all){
     I.fees+=fee;if(!isNaN(t.tax))I.tax+=t.tax;I.flows.push({d:t.d,c});
     if(dir=='R'){const tgt=(I.cur||I.prev)?.closes.at(-1);I.proc+=c;I.real+=c;if(tgt){tgt.proc+=c;tgt.pnl+=c;tgt.resid=(tgt.resid||0)+c}else I.resid+=c;continue}
     const q=Math.abs(t.q)||0;
-    if(dir=='B'){const cost=-c;if(!I.cur)newRound(I,t.d);I.buy+=cost;I.lots.push({q,cpu:q?cost/q:0,d:t.d});I.held+=q}
+    if(dir=='B'){const cost=-c;if(!I.cur)newRound(I,t.d);I.buys.push({d:t.d,q,cost,est:!!est,round:I.cur});I.buy+=cost;I.lots.push({q,cpu:q?cost/q:0,d:t.d});I.held+=q}
     else{let need=q||I.held,basis=0,opened=null;const sold=need;
       while(need>1e-9&&I.lots.length){const L=I.lots[0],take=Math.min(L.q,need);if(!opened)opened=L.d;basis+=take*L.cpu;L.q-=take;need-=take;if(L.q<=1e-9)I.lots.shift()}
       if(need>1e-6)I.partial=true;
@@ -377,7 +418,7 @@ function compute(all){
     I.ulAuto=resolveUL(I,alias);I.ul=S.ul[I.sym]||I.ulAuto;I.side=sideOf(I.name);
     I.kind=kindOf(I.kindSrc+' '+I.name);I.lvl=levelOf(I.name);
     I.open=I.lots.reduce((s,L)=>s+L.q*L.cpu,0);if(I.held<1e-9){I.held=0;I.open=0}
-    if(I.lev&&(S.wo[I.sym]||S.allKO)&&I.held>0){const basis=I.open;const cl={d:I.last,open:I.lots[0]?.d,q:I.held,basis,proc:0,pnl:-basis,ko:true,manual:true};I.closes.push(cl);(I.cur||newRound(I,I.lots[0]?.d||I.last)).closes.push(cl);I.cur.done=true;I.prev=I.cur;I.cur=null;I.real-=basis;I.open=0;I.held=0;I.lots=[];I.wo=true}
+    if(I.lev&&(S.wo[I.sym]||S.allKO)&&I.held>0){const basis=I.open;const cl={d:S.wo[I.sym]>1?new Date(S.wo[I.sym]):S.allKO&&!S.wo[I.sym]?new Date():I.last,open:I.lots[0]?.d,q:I.held,basis,proc:0,pnl:-basis,ko:true,manual:true};I.closes.push(cl);(I.cur||newRound(I,I.lots[0]?.d||I.last)).closes.push(cl);I.cur.done=true;I.prev=I.cur;I.cur=null;I.real-=basis;I.open=0;I.held=0;I.lots=[];I.wo=true}
     for(const r of I.rounds){const C=r.closes;r.basis=C.reduce((s,c)=>s+c.basis,0);r.proc=C.reduce((s,c)=>s+c.proc,0);r.pnl=C.reduce((s,c)=>s+c.pnl,0);r.end=C.length?C[C.length-1].d:r.start;r.ko=C.length?C[C.length-1].ko:false;r.manual=C.some(c=>c.manual);r.est=C.some(c=>c.est);r.resid=C.reduce((s,c)=>s+(c.resid||0),0);r.parts=C.length;r.real=r.pnl}
   }
   /* Noch nicht gebuchte Order ohne Beschreibung: Firma über die KO-Schwelle ähnlicher Hebel der letzten 30 Tage vermuten */
@@ -391,7 +432,7 @@ const days=(a,b)=>{const A=new Date(a),B=new Date(b);return Math.max(0,Math.roun
 const dayTxt=n=>n===0?'gleicher Tag':n===1?'1 Tag':n+' Tage';
 
 /* ---------- tabs ---------- */
-const TABS=['aktiv','abgeschlossen','daten'];
+const TABS=['aktiv','abgeschlossen','kalender','daten'];
 let tab=null;
 function showTab(t,push){
   if(!TABS.includes(t))t='aktiv';tab=t;
@@ -418,7 +459,7 @@ function render(){
   const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
   const real=sum(L,i=>i.real),open=sum(L,i=>i.open),fees=sum(L,i=>i.fees),tax=sum(L,i=>i.tax),bought=sum(L,i=>i.buy),back=sum(L,i=>i.proc);
   const act=L.filter(i=>i.held>0).sort((a,b)=>(a.lots[0]?.d||0)-(b.lots[0]?.d||0));
-  const closes=L.flatMap(i=>i.closes.map(c=>({...c,ul:i.ul,side:i.side,sym:i.sym}))).sort((a,b)=>a.d-b.d);
+  const closes=L.flatMap(i=>i.closes.map(c=>({...c,ul:i.ul,ulGuess:i.ulGuess&&!S.ul[i.sym],side:i.side,sym:i.sym,lvl:i.lvl,name:i.name}))).sort((a,b)=>a.d-b.d);
   const rounds=L.flatMap(i=>i.rounds.filter(r=>r.done).map(r=>({...r,name:i.name,sym:i.sym,ul:i.ul,ulGuess:i.ulGuess&&!S.ul[i.sym],side:i.side,kind:i.kind,lvl:i.lvl}))).sort((a,b)=>a.end-b.end);
   const wins=rounds.filter(r=>r.pnl>0.004),loss=rounds.filter(r=>r.pnl<=0.004);
   const B=+S.budget||0;
@@ -483,6 +524,7 @@ function render(){
   if(fb)pts.push({d:fb,v:0,label:'Start'});
   for(const c of closes){acc+=c.pnl;pts.push({d:c.d,v:acc,label:(c.ul||c.sym)+(c.side?' '+c.side:''),p:c.pnl})}
   window.__pts=pts;
+  CAL=buildCal(L,closes);renderCal();
 
   // DATEN
   const rows=L.slice().sort((a,b)=>b.last-a.last);
@@ -504,6 +546,76 @@ function render(){
   if(!tab)tab=TABS.includes(location.hash.slice(1))?location.hash.slice(1):(act.length?'aktiv':'abgeschlossen');
   showTab(tab,false);
 }
+
+/* ---------- Kalender ---------- */
+let CAL=null,calM=null,calSel=null;
+const dk=d=>{d=new Date(d);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const kd=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)};
+const hm=d=>new Date(d).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+const dm=d=>new Date(d).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});
+const shortE=v=>{const r=Math.round(v),a=Math.abs(r);return(r>0?'+':r<0?'−':'')+(a>=1000?(a/1000).toLocaleString('de-DE',{maximumFractionDigits:1})+'T':a)};
+function buildCal(L,closes){
+  const days={},D=k=>days[k]||(days[k]={k,pnl:0,closes:[],buys:[]});
+  for(const c of closes){const x=D(dk(c.d));x.pnl+=c.pnl;x.closes.push(c)}
+  for(const i of L)for(const b of i.buys)D(dk(b.d)).buys.push({...b,ul:i.ul,ulGuess:i.ulGuess&&!S.ul[i.sym],side:i.side,sym:i.sym,lvl:i.lvl});
+  const keys=Object.keys(days).sort();
+  const months=[...new Set([...keys.map(k=>k.slice(0,7)),dk(new Date()).slice(0,7)])].sort();
+  return{days,months,last:keys[keys.length-1]};
+}
+function renderCal(){
+  if(!CAL||!CAL.last){$('#calgrid').innerHTML='';$('#calkpis').innerHTML='';$('#calday').innerHTML='<p class="note">Noch keine Hebel-Trades.</p>';return}
+  const now=new Date(),today=dk(now),cur=today.slice(0,7);
+  if(!calM||!CAL.months.includes(calM))calM=Object.keys(CAL.days).some(k=>k.startsWith(cur))?cur:CAL.last.slice(0,7);
+  const mi=CAL.months.indexOf(calM),[Y,Mo]=calM.split('-').map(Number);
+  const first=new Date(Y,Mo-1,1),nd=new Date(Y,Mo,0).getDate(),lead=(first.getDay()+6)%7,mName=first.toLocaleDateString('de-DE',{month:'long'});
+  $('#caltitle').textContent=first.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+  $('#calprev').disabled=mi<=0;$('#calnext').disabled=mi>=CAL.months.length-1;
+  const inM=Object.values(CAL.days).filter(x=>x.k.startsWith(calM)),traded=inM.filter(x=>x.closes.length);
+  if(!calSel||!calSel.startsWith(calM))calSel=CAL.days[today]&&today.startsWith(calM)?today:(inM.length?inM.map(x=>x.k).sort().pop():null);
+  const tot=traded.reduce((s,x)=>s+x.pnl,0),pos=traded.filter(x=>x.pnl>0.004);
+  const srt=traded.slice().sort((a,b)=>b.pnl-a.pnl),best=srt[0],worst=srt[srt.length-1];
+  $('#calkpis').innerHTML=[
+    [sg(tot,f2),'Gewinn/Verlust im '+mName,cls(tot)],
+    [traded.length?pos.length+' von '+traded.length:'–','Handelstage im Plus',''],
+    [best?sg(best.pnl,f2):'–','Bester Tag'+(best?' ('+dm(kd(best.k))+')':''),best?cls(best.pnl):''],
+    [worst&&traded.length>1?sg(worst.pnl,f2):'–','Schlechtester Tag'+(worst&&traded.length>1?' ('+dm(kd(worst.k))+')':''),worst&&traded.length>1?cls(worst.pnl):'']
+  ].map(([v,l,c])=>`<div class="kpi"><b class="${c}">${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  const mx=Math.max(1,...traded.map(x=>Math.abs(x.pnl)));
+  let h='<div class="cw" aria-hidden="true">'+['Mo','Di','Mi','Do','Fr','Sa','So','Woche'].map(w=>`<span>${w}</span>`).join('')+'</div>';
+  const cells=[];for(let i=0;i<lead;i++)cells.push(0);for(let d=1;d<=nd;d++)cells.push(d);while(cells.length%7)cells.push(0);
+  for(let w=0;w<cells.length;w+=7){let ws=0,wn=0;h+='<div class="cr">';
+    for(let j=0;j<7;j++){const x=CAL.days[dk(new Date(Y,Mo-1,1-lead+w+j))];if(x&&x.closes.length){ws+=x.pnl;wn++}}
+    for(const d of cells.slice(w,w+7)){
+      if(!d){h+='<span class="cd empty"></span>';continue}
+      const k=calM+'-'+String(d).padStart(2,'0'),x=CAL.days[k],has=x&&x.closes.length>0,v=has?x.pnl:0;
+      const bg=has&&Math.abs(v)>0.004?` style="background:color-mix(in srgb,var(${v>0?'--gain':'--loss'}) ${Math.round(12+Math.min(1,Math.abs(v)/mx)*33)}%,var(--bg))"`:'';
+      const lab=`${d}. ${mName}: `+(has?`${sg(v,f2)}, ${x.closes.length} Verkäufe oder Knock-outs`:x?`${x.buys.length} Kauf, nichts verkauft`:'kein Handel');
+      h+=`<button class="cd${k===today?' today':''}" data-day="${k}" aria-pressed="${k===calSel}" aria-label="${esc(lab)}"${bg}${x?'':' disabled'}><b>${d}</b>${has?`<i>${esc(shortE(v))}</i>`:x?'<i class="dot">•</i>':'<i></i>'}</button>`}
+    h+=`<span class="cd wk">${wn?`<i class="${cls(ws)}">${esc(shortE(ws))}</i>`:''}</span></div>`}
+  $('#calgrid').innerHTML=h;
+  renderDay();
+}
+function renderDay(){
+  const x=calSel&&CAL.days[calSel];if(!x){$('#calday').innerHTML='';return}
+  const title=kd(calSel).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
+  const g={};for(const c of x.closes){const r=g[c.sym]||(g[c.sym]={ul:c.ul,ulGuess:c.ulGuess,side:c.side,lvl:c.lvl,sym:c.sym,name:c.name,basis:0,proc:0,pnl:0,times:[],opens:[],ko:false,est:false,manual:false});
+    r.basis+=c.basis;r.proc+=c.proc;r.pnl+=c.pnl;r.times.push(+c.d);if(c.open)r.opens.push(+c.open);r.ko=r.ko||c.ko;r.est=r.est||c.est;r.manual=r.manual||c.manual}
+  const rows=Object.values(g).sort((a,b)=>Math.min(...a.times)-Math.min(...b.times));
+  const kept=x.buys.filter(b=>!(b.round&&b.round.done&&dk(b.round.end)===calSel)).sort((a,b)=>a.d-b.d);
+  const head=(ul,gs,side,pl)=>`<div class="trh"><span class="tco">${coHtml(ul,gs)}</span>${sideB(side)}${pl}</div>`;
+  let h=`<h2>${esc(title)}</h2><p class="sumline">`+(rows.length?`<b class="${cls(x.pnl)}">${esc(sg(x.pnl,f2))}</b> aus ${rows.length} abgeschlossenen Trade${rows.length==1?'':'s'}`:'Nichts verkauft')+(kept.length?` · ${kept.length} gekauft und gehalten`:'')+'</p>';
+  if(rows.length)h+='<ul class="trl">'+rows.map(r=>{const o=r.opens.length?Math.min(...r.opens):null,t=Math.max(...r.times);
+    const buy=o?'gekauft '+(dk(o)===calSel?'':dm(o)+' ')+hm(o):'';
+    const out=r.ko?`<b class="neg">${r.manual?'als ausgeknockt markiert':'Knock-out'}</b>${r.manual?'':' (gebucht '+hm(t)+')'}`:r.est?`verkauft ${hm(t)} <b class="pendt">(noch nicht gebucht)</b>`:'verkauft '+[...new Set(r.times.map(hm))].join(', ');
+    return `<li>${head(r.ul,r.ulGuess,r.side,`<span class="pl ${cls(r.pnl)}">${esc(sg(r.pnl,f2))}</span>`)}<div class="meta">${[esc(r.lvl),[buy,out].filter(Boolean).join(' → ')].filter(Boolean).join(' · ')}</div><div class="isin">${esc(f2.format(r.basis))} rein → ${esc(f2.format(r.proc))} raus${r.basis?' · '+esc(sg(r.pnl/r.basis*100,{format:v=>v.toFixed(0)}))+' %':''}</div></li>`}).join('')+'</ul>';
+  if(kept.length)h+='<h3 class="dh">Gekauft und über den Tag hinaus gehalten</h3><ul class="trl">'+kept.map(b=>{const R=b.round;
+    const st=!R||!R.done?'<b>noch offen</b>':R.ko?`<b class="neg">${R.manual?'als ausgeknockt markiert':'Knock-out am '+esc(dm(R.end))}</b> (${esc(sg(R.pnl,f2))})`:`verkauft am ${esc(dm(R.end))} <span class="${cls(R.pnl)}">${esc(sg(R.pnl,f2))}</span>`;
+    return `<li>${head(b.ul,b.ulGuess,b.side,`<span class="pl">${esc(f2.format(b.cost))}</span>`)}<div class="meta">${[esc(b.lvl),'gekauft '+hm(b.d)+(b.est?' (noch nicht gebucht)':'')].filter(Boolean).join(' · ')} → ${st}</div></li>`}).join('')+'</ul>';
+  $('#calday').innerHTML=h;
+}
+const shiftM=n=>{const i=CAL.months.indexOf(calM)+n;if(i>=0&&i<CAL.months.length){calM=CAL.months[i];calSel=null;renderCal()}};
+$('#calprev').onclick=()=>shiftM(-1);$('#calnext').onclick=()=>shiftM(1);
+$('#calgrid').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(!b||b.disabled)return;calSel=b.dataset.day;renderCal();$('#calday').scrollIntoView({behavior:'smooth',block:'start'})});
 
 /* ---------- charts ---------- */
 function axisY(min,max,n=4){const span=max-min||1,step=Math.pow(10,Math.floor(Math.log10(span/n))),m=[1,2,2.5,5,10].find(x=>span/(x*step)<=n)*step;const out=[],hi=Math.ceil(max/m-1e-9)*m;for(let v=Math.floor(min/m+1e-9)*m;v<=hi+1e-9;v+=m)out.push(+v.toFixed(6));return out}
@@ -570,7 +682,7 @@ document.addEventListener('dragleave',()=>dz.classList.remove('on'));
 document.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('on');const f=e.dataTransfer.files[0];if(f)f.text().then(t=>importCSV(t,f.name,S.meta&&/^Beispiel/.test(S.meta.src||'')))});
 document.addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;
   if(bt.dataset.set){const sym=bt.dataset.sym,I=M.list.find(i=>i.sym===sym);if(bt.dataset.set===(I.guess?'lev':'norm'))delete S.ov[sym];else S.ov[sym]=bt.dataset.set;LS.set('ov',S.ov);render()}
-  if(bt.dataset.wo){const sym=bt.dataset.wo;if(S.wo[sym])delete S.wo[sym];else S.wo[sym]=1;LS.set('wo',S.wo);render()}});
+  if(bt.dataset.wo){const sym=bt.dataset.wo;if(S.wo[sym])delete S.wo[sym];else S.wo[sym]=Date.now();LS.set('wo',S.wo);render()}});
 document.addEventListener('change',e=>{const v=e.target.closest('[data-val]'),u=e.target.closest('[data-ul]');
   if(v){if(v.value==='')delete S.val[v.dataset.val];else S.val[v.dataset.val]=v.value;LS.set('val',S.val);render()}
   if(u){const I=M.list.find(i=>i.sym===u.dataset.ul);const val=u.value.trim();if(!val||val===I.ulAuto)delete S.ul[u.dataset.ul];else S.ul[u.dataset.ul]=val;LS.set('ul',S.ul);render()}});
